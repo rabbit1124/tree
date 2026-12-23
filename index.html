@@ -1,0 +1,1327 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>A Tree, Drawn by Hand</title>
+  <style>
+    :root {
+      --bg-warm: #eeeadd;
+      --bg-warm-soft: #f4f0e4;
+      --bg-warm-deep: #e7e1d0;
+      --bg-dark-green: #0b1c15;
+      --cream-text: #e9e4d5;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      user-select: none;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      font-family: "Georgia", "Times New Roman", serif;
+      background: #000;
+    }
+
+    /* ================= 纯黑开场引导页 ================= */
+    #gate-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 100;
+      background: #000;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: opacity 0.9s ease, visibility 0.9s ease;
+    }
+
+    #gate-overlay.hidden {
+      opacity: 0;
+      visibility: hidden;
+      pointer-events: none;
+    }
+
+    #start-btn {
+      padding: 36px 84px;
+      border-radius: 18px;
+      border: 2px solid rgba(255, 245, 220, 0.55);
+      background: linear-gradient(145deg, #1b1b1b 0%, #0e0e0e 100%);
+      color: #f4ecd8;
+      font-size: clamp(28px, 4vw, 52px);
+      font-family: "Brush Script MT", "Segoe Script", "Snell Roundhand", cursive, serif;
+      letter-spacing: 2px;
+      cursor: pointer;
+      box-shadow:
+        0 0 42px rgba(255, 236, 180, 0.24),
+        0 0 90px rgba(255, 220, 140, 0.14),
+        inset 0 1px 0 rgba(255, 250, 235, 0.28);
+      transition: transform 0.28s ease, box-shadow 0.28s ease, border-color 0.28s ease;
+      animation: gatePulse 2.6s ease-in-out infinite;
+    }
+
+    #start-btn:hover {
+      transform: scale(1.05);
+      border-color: rgba(255, 245, 220, 0.9);
+      box-shadow:
+        0 0 64px rgba(255, 236, 180, 0.42),
+        0 0 130px rgba(255, 220, 140, 0.22),
+        inset 0 1px 0 rgba(255, 250, 235, 0.45);
+    }
+
+    #start-btn:active {
+      transform: scale(0.98);
+    }
+
+    @keyframes gatePulse {
+      0%, 100% { transform: scale(1); }
+      50% { transform: scale(1.03); }
+    }
+
+    /* ================= 全屏主场景 ================= */
+    #main-scene {
+      position: relative;
+      width: 100vw;
+      height: 100vh;
+      background:
+        radial-gradient(ellipse at 50% 52%, #1a3024 0%, #0f1f17 48%, #070f0b 100%);
+      overflow: hidden;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .tree-stage {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 2;
+    }
+
+    /* ===== 淡紫色柔和光晕 ===== */
+    .tree-edge-glow {
+      position: absolute;
+      pointer-events: none;
+      z-index: 1;
+      border-radius: 28px;
+      background: radial-gradient(
+        ellipse at center,
+        rgba(228, 206, 255, 0.28) 0%,
+        rgba(203, 174, 250, 0.18) 45%,
+        rgba(176, 142, 238, 0.07) 72%,
+        transparent 92%
+      );
+      box-shadow:
+        0 0 75px 25px rgba(222, 198, 255, 0.48),
+        0 0 165px 70px rgba(196, 164, 248, 0.30),
+        0 0 290px 130px rgba(168, 130, 235, 0.16);
+      filter: blur(14px);
+      animation: edgeGlowBreath 6s ease-in-out infinite alternate;
+      transition: width 0.6s ease, height 0.6s ease, left 0.6s ease, top 0.6s ease;
+    }
+
+    .tree-edge-glow::before {
+      content: "";
+      position: absolute;
+      inset: -85px;
+      border-radius: 50px;
+      background: radial-gradient(
+        ellipse at center,
+        rgba(230, 208, 255, 0.24) 0%,
+        rgba(198, 166, 248, 0.16) 45%,
+        rgba(170, 136, 236, 0.06) 70%,
+        transparent 88%
+      );
+      filter: blur(48px);
+      z-index: -1;
+    }
+
+    .tree-edge-glow::after {
+      content: "";
+      position: absolute;
+      inset: -10px;
+      border-radius: 24px;
+      background: radial-gradient(
+        ellipse at center,
+        transparent 64%,
+        rgba(226, 202, 255, 0.30) 90%,
+        rgba(196, 164, 248, 0.12) 100%
+      );
+      filter: blur(22px);
+    }
+
+    @keyframes edgeGlowBreath {
+      0% { opacity: 0.8; transform: scale(0.99); }
+      100% { opacity: 1; transform: scale(1.03); }
+    }
+
+    .tree-book {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      transform-style: preserve-3d;
+      perspective: 1800px;
+      z-index: 2;
+    }
+
+    .tree-page {
+      position: absolute;
+      inset: 0;
+      backface-visibility: hidden;
+      transition: transform 1.05s cubic-bezier(0.25, 0.8, 0.25, 1), opacity 1.05s ease;
+      background: transparent;
+      overflow: hidden;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .tree-page img,
+    .tree-page video {
+      max-height: 82vh;
+      max-width: 92vw;
+      width: auto;
+      height: auto;
+      object-fit: contain;
+      display: block;
+      border-radius: 2px;
+    }
+
+    .tree-page.page-front {
+      z-index: 2;
+      transform: rotateY(0deg);
+      opacity: 1;
+    }
+
+    .tree-page.page-back {
+      z-index: 1;
+      transform: rotateY(180deg);
+      opacity: 0;
+    }
+
+    .tree-book.flipped .page-front {
+      transform: rotateY(-180deg);
+      opacity: 0;
+      z-index: 1;
+    }
+
+    .tree-book.flipped .page-back {
+      transform: rotateY(0deg);
+      opacity: 1;
+      z-index: 2;
+    }
+
+    .page-sheen {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      background: linear-gradient(105deg, transparent 24%, rgba(255, 250, 225, 0.12) 50%, transparent 76%);
+      opacity: 0;
+      transition: opacity 0.55s ease;
+      z-index: 5;
+    }
+
+    .tree-book.turning .page-sheen {
+      opacity: 1;
+    }
+
+    .vignette {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      z-index: 3;
+      background: radial-gradient(circle at center, transparent 66%, rgba(3, 9, 6, 0.42) 100%);
+    }
+
+    #snow-canvas {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 6;
+    }
+
+    /* ================= 精致按钮 ================= */
+    .watch-again-btn {
+      position: absolute;
+      bottom: 26px;
+      left: 32px;
+      z-index: 15;
+      background: rgba(12, 26, 19, 0.62);
+      border: 1px solid rgba(235, 220, 178, 0.32);
+      padding: 8px 15px;
+      border-radius: 999px;
+      color: #ede6d2;
+      font-size: 12.5px;
+      letter-spacing: 0.4px;
+      cursor: pointer;
+      font-family: "Palatino Linotype", Georgia, serif;
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      opacity: 0.94;
+      backdrop-filter: blur(8px);
+      box-shadow:
+        0 4px 14px rgba(0, 0, 0, 0.35),
+        inset 0 1px 0 rgba(255, 250, 230, 0.22);
+      transition: opacity 0.25s, background 0.25s, color 0.25s, border-color 0.25s, transform 0.2s;
+    }
+
+    .watch-again-btn:hover {
+      opacity: 1;
+      color: #fffdf5;
+      background: rgba(24, 46, 33, 0.85);
+      border-color: rgba(245, 224, 166, 0.62);
+      transform: translateY(-1px);
+    }
+
+    .tree-turn-btn {
+      position: absolute;
+      bottom: 126px;
+      right: 30px;
+      z-index: 20;
+      background: rgba(14, 30, 22, 0.78);
+      border: 1px solid rgba(235, 216, 164, 0.36);
+      color: #f0e9d6;
+      padding: 8px 15px;
+      border-radius: 999px;
+      cursor: pointer;
+      font-family: "Palatino Linotype", Georgia, serif;
+      font-size: 12px;
+      letter-spacing: 0.5px;
+      backdrop-filter: blur(8px);
+      box-shadow:
+        0 5px 16px rgba(0, 0, 0, 0.38),
+        inset 0 1px 0 rgba(255, 248, 224, 0.24);
+      transition: background 0.25s, transform 0.2s, border-color 0.25s;
+    }
+
+    .tree-turn-btn:hover {
+      background: rgba(32, 60, 44, 0.92);
+      border-color: rgba(248, 228, 172, 0.68);
+      transform: translateY(-1px);
+    }
+
+    /* ================= 开场：淡白暖黄 + 小便签画框 ================= */
+    #intro-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 40;
+      background: radial-gradient(
+        circle at 50% 45%,
+        var(--bg-warm-soft) 0%,
+        var(--bg-warm) 52%,
+        var(--bg-warm-deep) 100%
+      );
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      opacity: 1;
+      transition: opacity 1.1s ease, visibility 1.1s ease;
+    }
+
+    #intro-overlay.hidden {
+      opacity: 0;
+      visibility: hidden;
+      pointer-events: none;
+    }
+
+    .intro-top-left {
+      position: absolute;
+      top: 28px;
+      left: 36px;
+      font-size: 12px;
+      color: #8f8875;
+      font-family: sans-serif;
+    }
+
+    .intro-close-wrap {
+      position: absolute;
+      top: 22px;
+      right: 32px;
+      z-index: 50;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .click-me-hint {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      padding: 5px 12px;
+      background: rgba(255, 252, 242, 0.95);
+      border: 1px solid rgba(148, 130, 92, 0.42);
+      border-radius: 999px;
+      box-shadow:
+        0 4px 12px rgba(72, 60, 34, 0.15),
+        inset 0 1px 0 rgba(255, 255, 255, 0.85);
+      color: #5b5240;
+      font-family: "Brush Script MT", "Segoe Script", cursive, serif;
+      font-size: 14.5px;
+      letter-spacing: 0.5px;
+      animation: hintFloat 2.4s ease-in-out infinite;
+      pointer-events: none;
+    }
+
+    .click-me-arrow {
+      font-size: 15px;
+      color: #6d6046;
+      font-family: sans-serif;
+    }
+
+    @keyframes hintFloat {
+      0%, 100% { transform: translateX(0); }
+      50% { transform: translateX(4px); }
+    }
+
+    .intro-close {
+      width: 39px;
+      height: 39px;
+      border-radius: 50%;
+      border: 1px solid rgba(146, 128, 90, 0.46);
+      background: linear-gradient(145deg, #fffdf6 0%, #ede4cc 100%);
+      color: #574d38;
+      font-size: 17px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow:
+        0 5px 16px rgba(72, 60, 34, 0.18),
+        inset 0 1px 0 rgba(255, 255, 255, 0.85);
+      transition: background 0.25s, transform 0.25s, color 0.25s, box-shadow 0.25s;
+    }
+
+    .intro-close:hover {
+      background: linear-gradient(145deg, #ffffff 0%, #f5ecd4 100%);
+      color: #2f291c;
+      transform: rotate(90deg) scale(1.06);
+      box-shadow: 0 7px 20px rgba(72, 60, 34, 0.24);
+    }
+
+    .intro-frame-outer {
+      position: relative;
+      padding: 14px 14px 18px;
+      border-radius: 6px;
+      background: linear-gradient(
+        155deg,
+        #fcf9f0 0%,
+        #f3ecdb 60%,
+        #e8dfc8 100%
+      );
+      box-shadow:
+        0 14px 34px rgba(72, 60, 34, 0.16),
+        0 3px 10px rgba(72, 60, 34, 0.10),
+        inset 0 0 0 1px rgba(255, 255, 255, 0.75),
+        0 0 0 1px rgba(160, 146, 116, 0.22);
+      margin-bottom: 34px;
+      transform: rotate(-0.6deg);
+    }
+
+    .intro-frame-outer::before {
+      content: "";
+      position: absolute;
+      top: -11px;
+      left: 50%;
+      transform: translateX(-50%) rotate(1.2deg);
+      width: 74px;
+      height: 22px;
+      background: rgba(222, 206, 166, 0.62);
+      border-left: 1px dashed rgba(150, 130, 88, 0.35);
+      border-right: 1px dashed rgba(150, 130, 88, 0.35);
+      box-shadow: 0 2px 6px rgba(70, 56, 28, 0.12);
+      z-index: 3;
+      pointer-events: none;
+    }
+
+    .intro-frame-outer::after {
+      content: "";
+      position: absolute;
+      inset: 8px 8px 12px 8px;
+      border: 1px solid rgba(156, 138, 100, 0.22);
+      border-radius: 2px;
+      pointer-events: none;
+      z-index: 2;
+    }
+
+    .intro-frame {
+      width: min(430px, 62vh * 0.72, 74vw);
+      aspect-ratio: 9 / 13.2;
+      border-radius: 2px;
+      overflow: hidden;
+      background: #141414;
+      box-shadow:
+        0 4px 14px rgba(50, 40, 20, 0.16),
+        inset 0 0 0 1px rgba(0, 0, 0, 0.12);
+      position: relative;
+    }
+
+    .intro-frame video {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+
+    .intro-caption {
+      font-family: "Brush Script MT", "Segoe Script", "Snell Roundhand", cursive, serif;
+      font-size: clamp(15px, 1.5vw, 20px);
+      color: #3c3a34;
+      letter-spacing: 0.6px;
+      font-style: italic;
+      opacity: 0.88;
+    }
+
+    #watch-again-btn {
+      position: absolute;
+      bottom: 26px;
+      left: 34px;
+      color: #655d49;
+      background: rgba(255, 252, 242, 0.68);
+      border: 1px solid rgba(148, 130, 92, 0.34);
+      padding: 7px 14px;
+      border-radius: 999px;
+      font-family: "Palatino Linotype", Georgia, serif;
+      font-size: 12.5px;
+      letter-spacing: 0.4px;
+      cursor: pointer;
+      box-shadow:
+        0 4px 12px rgba(72, 60, 34, 0.12),
+        inset 0 1px 0 rgba(255, 255, 255, 0.8);
+      transition: background 0.25s, color 0.25s, transform 0.2s, border-color 0.25s;
+    }
+
+    #watch-again-btn:hover {
+      background: rgba(255, 253, 247, 0.96);
+      color: #2f2a1d;
+      border-color: rgba(138, 118, 76, 0.56);
+      transform: translateY(-1px);
+    }
+
+    /* ================= 右下角信封 ================= */
+    .envelope-corner {
+      position: absolute;
+      right: 3.2vw;
+      bottom: 6vh;
+      z-index: 18;
+      display: flex;
+      align-items: flex-end;
+      gap: 24px;
+      cursor: pointer;
+      transition: transform 0.35s ease;
+      filter: drop-shadow(0 10px 22px rgba(0, 0, 0, 0.52));
+    }
+
+    .envelope-corner:hover {
+      transform: translateY(-5px) scale(1.04);
+    }
+
+    .read-me-tag {
+      position: relative;
+      padding: 8px 16px;
+      background: linear-gradient(145deg, #f6e9c6 0%, #e2ce9a 100%);
+      color: #3e2c14;
+      font-size: 17px;
+      font-style: italic;
+      font-family: "Segoe Print", "Bradley Hand", "Palatino Linotype", cursive, serif;
+      letter-spacing: 0.4px;
+      border-radius: 5px;
+      border: 1px solid rgba(110, 82, 40, 0.48);
+      box-shadow:
+        0 5px 14px rgba(0, 0, 0, 0.42),
+        inset 0 1px 0 rgba(255, 248, 226, 0.75);
+      animation: floatTag 2.8s ease-in-out infinite;
+    }
+
+    .read-me-tag::after {
+      content: "↪";
+      position: absolute;
+      right: -28px;
+      top: 50%;
+      transform: translateY(-54%);
+      width: auto;
+      height: auto;
+      background: transparent;
+      border: none;
+      color: #f0c95c;
+      font-size: 25px;
+      font-family: sans-serif;
+      text-shadow: 0 2px 6px rgba(0, 0, 0, 0.55);
+    }
+
+    @keyframes floatTag {
+      0%, 100% { transform: translateX(0); }
+      50% { transform: translateX(4px); }
+    }
+
+    .envelope-box {
+      width: 108px;
+      height: 78px;
+      border-radius: 4px;
+      position: relative;
+      overflow: hidden;
+      background: linear-gradient(145deg, #f6eed8 0%, #e6d7b3 60%, #d4be8d 100%);
+      border: 1px solid rgba(102, 74, 34, 0.42);
+      box-shadow:
+        0 8px 22px rgba(0, 0, 0, 0.48),
+        inset 0 0 18px rgba(102, 70, 26, 0.25),
+        inset 0 1px 0 rgba(255, 248, 224, 0.65);
+    }
+
+    .envelope-box::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background:
+        linear-gradient(148deg, transparent 47%, rgba(122, 92, 46, 0.48) 49.5%, rgba(255, 244, 214, 0.32) 51%, transparent 53%),
+        linear-gradient(-148deg, transparent 47%, rgba(122, 92, 46, 0.48) 49.5%, rgba(255, 244, 214, 0.32) 51%, transparent 53%);
+      pointer-events: none;
+      z-index: 1;
+    }
+
+    .envelope-box::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background: radial-gradient(ellipse at center, transparent 58%, rgba(88, 60, 24, 0.24) 100%);
+      pointer-events: none;
+      z-index: 2;
+    }
+
+    .envelope-box img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      position: relative;
+      z-index: 3;
+    }
+
+    .envelope-fallback {
+      width: 100%;
+      height: 100%;
+      position: relative;
+      z-index: 3;
+    }
+
+    .wax-seal {
+      position: absolute;
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+      background:
+        radial-gradient(circle at 35% 32%, #cf584e 0%, #942720 55%, #59120f 100%);
+      left: 50%;
+      top: 50%;
+      transform: translate(-50%, -50%);
+      box-shadow:
+        0 2px 5px rgba(0, 0, 0, 0.52),
+        inset 0 1px 2px rgba(255, 210, 200, 0.48),
+        0 0 0 2px rgba(96, 24, 18, 0.35);
+      z-index: 4;
+    }
+
+    .wax-seal::after {
+      content: "";
+      position: absolute;
+      inset: 6px;
+      border-radius: 50%;
+      border: 1px solid rgba(255, 218, 204, 0.36);
+    }
+
+    /* ================= 羊皮纸弹窗（三页循环） ================= */
+    #note-modal {
+      position: fixed;
+      inset: 0;
+      z-index: 50;
+      background: rgba(4, 10, 7, 0.68);
+      backdrop-filter: blur(4px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      opacity: 0;
+      visibility: hidden;
+      transition: opacity 0.55s ease, visibility 0.55s ease;
+      perspective: 1600px;
+    }
+
+    #note-modal.open {
+      opacity: 1;
+      visibility: visible;
+    }
+
+    .parchment-book {
+      position: relative;
+      width: min(620px, 86vw);
+      height: min(490px, 78vh);
+      transform-style: preserve-3d;
+      transition: transform 0.6s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.5s ease;
+      transform: rotateY(-14deg) scale(0.94);
+      opacity: 0;
+      filter: drop-shadow(0 22px 48px rgba(0, 0, 0, 0.65));
+    }
+
+    #note-modal.open .parchment-book {
+      transform: rotateY(0deg) scale(1);
+      opacity: 1;
+    }
+
+    .parchment-page {
+      position: absolute;
+      inset: 0;
+      padding: 42px 48px 38px;
+      border-radius: 3px;
+      background-color: #e3cf9d;
+      background-image:
+        radial-gradient(circle at 6% 8%, rgba(146, 104, 46, 0.42) 0%, transparent 28%),
+        radial-gradient(circle at 94% 10%, rgba(156, 114, 52, 0.36) 0%, transparent 30%),
+        radial-gradient(circle at 90% 90%, rgba(132, 88, 34, 0.46) 0%, transparent 34%),
+        radial-gradient(circle at 10% 92%, rgba(142, 98, 42, 0.42) 0%, transparent 32%),
+        radial-gradient(ellipse at 45% 48%, rgba(248, 236, 198, 0.65) 0%, transparent 56%),
+        radial-gradient(circle at 72% 26%, rgba(182, 144, 82, 0.24) 0%, transparent 24%),
+        repeating-linear-gradient(
+          0deg,
+          rgba(112, 82, 38, 0.04) 0px,
+          rgba(112, 82, 38, 0.04) 1px,
+          transparent 1px,
+          transparent 4px
+        ),
+        linear-gradient(135deg, #efe0b8 0%, #dfca96 52%, #cbb077 100%);
+      box-shadow:
+        inset 0 0 36px rgba(96, 66, 24, 0.42),
+        inset 0 0 90px rgba(78, 50, 14, 0.28),
+        0 0 0 1px rgba(92, 64, 24, 0.55);
+      color: #3a2c18;
+      border: 1px solid rgba(98, 70, 30, 0.58);
+      backface-visibility: hidden;
+      transition: transform 0.85s cubic-bezier(0.25, 0.8, 0.25, 1), opacity 0.85s ease;
+      display: flex;
+      flex-direction: column;
+      justify-content: flex-start;
+      overflow: hidden;
+    }
+
+    .parchment-page::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background:
+        radial-gradient(ellipse at center, transparent 58%, rgba(86, 56, 18, 0.38) 100%),
+        linear-gradient(90deg, rgba(92, 62, 22, 0.22) 0%, transparent 5%, transparent 95%, rgba(92, 62, 22, 0.22) 100%),
+        linear-gradient(180deg, rgba(92, 62, 22, 0.18) 0%, transparent 5%, transparent 95%, rgba(92, 62, 22, 0.22) 100%);
+      pointer-events: none;
+      z-index: 1;
+    }
+
+    .parchment-page > * {
+      position: relative;
+      z-index: 2;
+    }
+
+    .parchment-page.page-a {
+      z-index: 2;
+      transform: rotateY(0deg);
+      opacity: 1;
+    }
+
+    .parchment-page.page-b,
+    .parchment-page.page-c {
+      z-index: 1;
+      transform: rotateY(180deg);
+      opacity: 0;
+    }
+
+    .parchment-book.flipped .page-a {
+      transform: rotateY(-180deg);
+      opacity: 0;
+      z-index: 1;
+    }
+
+    .parchment-book.flipped .page-b {
+      transform: rotateY(0deg);
+      opacity: 1;
+      z-index: 2;
+    }
+
+    .parchment-book.show-c .page-a,
+    .parchment-book.show-c .page-b {
+      transform: rotateY(-180deg);
+      opacity: 0;
+      z-index: 1;
+    }
+
+    .parchment-book.show-c .page-c {
+      transform: rotateY(0deg);
+      opacity: 1;
+      z-index: 2;
+    }
+
+    .parchment-title {
+      font-family: "Segoe Print", "Bradley Hand", "Comic Sans MS", cursive, sans-serif;
+      font-size: clamp(20px, 2.2vw, 26px);
+      font-weight: 600;
+      text-align: left;
+      margin-bottom: 6px;
+      color: #352615;
+      letter-spacing: 0.5px;
+    }
+
+    .parchment-subtitle {
+      font-family: "Segoe Print", "Bradley Hand", cursive, sans-serif;
+      font-size: clamp(11.5px, 1.1vw, 13px);
+      color: #6b5638;
+      text-align: left;
+      margin-bottom: 22px;
+      letter-spacing: 0.3px;
+    }
+
+    .parchment-content {
+      font-family: "Segoe Print", "Bradley Hand", "Palatino Linotype", cursive, serif;
+      font-size: clamp(14px, 1.32vw, 16.5px);
+      line-height: 2.05;
+      text-align: left;
+      white-space: pre-line;
+      color: #3b2d1a;
+      letter-spacing: 0.3px;
+      flex: 1;
+    }
+
+    .parchment-sign {
+      margin-top: 18px;
+      text-align: right;
+      font-family: "Segoe Print", "Bradley Hand", cursive, sans-serif;
+      color: #3b2d1a;
+    }
+
+    .parchment-sign .sign-love {
+      font-size: clamp(14px, 1.3vw, 16px);
+      font-style: italic;
+      margin-bottom: 4px;
+    }
+
+    .parchment-sign .sign-date {
+      font-size: 11px;
+      letter-spacing: 1.4px;
+      color: #6d583b;
+      font-family: sans-serif;
+    }
+
+    .parchment-close {
+      position: absolute;
+      top: 16px;
+      right: 18px;
+      z-index: 8;
+      background: transparent;
+      border: none;
+      font-size: 16px;
+      color: #6a5537;
+      cursor: pointer;
+      opacity: 0.7;
+    }
+
+    .parchment-close:hover {
+      opacity: 1;
+      transform: scale(1.12);
+    }
+
+    .parchment-turn-btn {
+      position: absolute;
+      bottom: 14px;
+      left: 24px;
+      z-index: 8;
+      background: rgba(92, 64, 24, 0.14);
+      border: 1px solid rgba(92, 64, 24, 0.42);
+      color: #422d12;
+      padding: 4px 11px;
+      border-radius: 5px;
+      font-size: 11.5px;
+      cursor: pointer;
+      font-family: "Segoe Print", Georgia, serif;
+      box-shadow: inset 0 1px 0 rgba(255, 246, 220, 0.5);
+    }
+
+    .parchment-turn-btn:hover {
+      background: rgba(92, 64, 24, 0.26);
+    }
+  </style>
+</head>
+<body>
+
+  <!-- ================= 纯黑开场引导页 ================= -->
+  <div id="gate-overlay">
+    <button id="start-btn">click the button</button>
+  </div>
+
+  <!-- ================= 全屏主场景 ================= -->
+  <div id="main-scene">
+    <div class="tree-stage" id="tree-stage">
+      <div class="tree-edge-glow" id="tree-edge-glow"></div>
+
+      <div class="tree-book" id="tree-book">
+        <div class="tree-page page-front">
+          <img id="tree-gif" src="assets/tree.gif" alt="Animated Christmas Tree" />
+        </div>
+        <div class="tree-page page-back">
+          <img id="tree-static" src="assets/tree-static.jpg" alt="Static Christmas Tree" />
+        </div>
+        <div class="page-sheen"></div>
+      </div>
+    </div>
+
+    <div class="vignette"></div>
+    <canvas id="snow-canvas"></canvas>
+
+    <button id="watch-again-main" class="watch-again-btn">↻ Watch it being drawn</button>
+    <button id="tree-turn-btn" class="tree-turn-btn">⟳ Flip (1 / 2)</button>
+
+    <div class="envelope-corner" id="envelope-trigger" title="Open the note">
+      <div class="read-me-tag">read me</div>
+      <div class="envelope-box">
+        <img id="envelope-img" src="assets/envelope.png" alt="Envelope" style="display:none;" />
+        <div class="envelope-fallback" id="envelope-fallback">
+          <div class="wax-seal"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= 开场：淡白暖黄 + 小便签画框 ================= -->
+  <div id="intro-overlay">
+    <div class="intro-top-left">the drawing</div>
+
+    <div class="intro-close-wrap">
+      <div class="click-me-hint">
+        <span class="click-me-text">click me</span>
+        <span class="click-me-arrow">↗</span>
+      </div>
+      <button class="intro-close" id="intro-close-btn" title="Close">✕</button>
+    </div>
+
+    <div class="intro-frame-outer">
+      <div class="intro-frame">
+        <video id="draw-video" src="assets/draw-video.mp4" muted playsinline preload="auto"></video>
+      </div>
+    </div>
+
+    <div class="intro-caption">for you , one branch at a time</div>
+
+    <button class="watch-again-btn" id="watch-again-btn">↻ Watch again</button>
+  </div>
+
+  <!-- ================= 羊皮纸三页弹窗 ================= -->
+  <div id="note-modal">
+    <div class="parchment-book" id="parchment-book">
+      <div class="parchment-page page-a">
+        <div class="parchment-title">Hi Dylan</div>
+        <div class="parchment-subtitle">This is Rabbit</div>
+        <div class="parchment-content">The first time I met you, I thought you had such an incredibly nice voice. I remember I was playing OW with Owen and the others back then, and I rushed to check who was speaking. You’re also such a cheerful guy. (Even though we kept saying we’d play together next time, we never did.) Still, I’m really glad to know you.
+Do you remember those three questions I asked you before? They were all for this day!!! I started preparing this little gift not long after we got a little closer..</div>
+        <div class="parchment-sign">
+          
+          <div class="sign-date">DECEMBER 25</div>
+        </div>
+      </div>
+
+      <div class="parchment-page page-b">
+        
+        <div class="parchment-content">Sorry, I’m not a professional artist. I poured so much of myself into drawing this Christmas tree hoping you’d like it. You said you love purple, so I made your Christmas tree purple. Purple really is so dreamy! I drew it sitting on the moon! There are wind chimes and a birdhouse too, though the bird isn’t home right now (maybe that chonky bird went out to look for food). Do you like this custom Christmas tree made just for you? It’s the only one in the whole world!!
+You said you’ve never cried, is that for real? (grins) Anyway, if you ever do shed tears someday, I hope they’re only tears of happiness.</div>
+        <div class="parchment-sign">
+          
+          <div class="sign-date">DECEMBER 25</div>
+        </div>
+      </div>
+
+      <div class="parchment-page page-c">
+        
+        <div class="parchment-content">Merry Christmas! I hope one day you’ll get to live among tall trees, flying freely like a little bird. And I hope things work out between you and your coworker! (Yep, that’s right — those questions I asked you were so I could tweak this message.) May this winter bring you even more happiness!
+P.S. The song is a mashup I really like, it’s not a flirty one.</div>
+        <div class="parchment-sign">
+          <div class="sign-love">From Rabbit</div>
+          <div class="sign-date">DECEMBER 25</div>
+        </div>
+      </div>
+
+      <button class="parchment-close" id="parchment-close" title="Close">✕</button>
+      <button class="parchment-turn-btn" id="parchment-turn-btn">⟳ Next Page (1 / 3)</button>
+    </div>
+  </div>
+
+  <audio id="bgm-audio" src="assets/bgm.mp3" loop preload="auto"></audio>
+
+  <script>
+    /* ================== 0. 纯黑引导页：点击后进入并自动播视频 + BGM ================== */
+    const gateOverlay = document.getElementById('gate-overlay');
+    const startBtn = document.getElementById('start-btn');
+    const bgm = document.getElementById('bgm-audio');
+    const drawVideo = document.getElementById('draw-video');
+
+    function enterFromGate() {
+      gateOverlay.classList.add('hidden');
+
+      bgm.volume = 0.55;
+      bgm.loop = true;
+      bgm.play().catch(() => {});
+
+      try {
+        drawVideo.pause();
+        drawVideo.currentTime = 0;
+        drawVideo.muted = true;
+        drawVideo.play().catch(() => {});
+      } catch (e) {}
+    }
+
+    startBtn.addEventListener('click', enterFromGate);
+
+    /* ================== 2. 翻书音效 ================== */
+    function playPageTurnSound() {
+      const audio = new Audio('assets/page-turn.mp3');
+      audio.volume = 0.65;
+      audio.play().catch(() => {
+        try {
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          const ctx = new AudioCtx();
+          const bufferSize = ctx.sampleRate * 0.25;
+          const buffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
+          const data = buffer.getChannelData(0);
+          for (let i = 0; i < bufferSize; i++) {
+            const t = i / bufferSize;
+            data[i] = (Math.random() * 2 - 1) * Math.sin(t * Math.PI) * (1 - t * 0.5);
+          }
+          const noise = ctx.createBufferSource();
+          noise.buffer = buffer;
+          const filter = ctx.createBiquadFilter();
+          filter.type = 'bandpass';
+          filter.frequency.setValueAtTime(1400, ctx.currentTime);
+          filter.frequency.exponentialRampToValueAtTime(580, ctx.currentTime + 0.24);
+          filter.Q.value = 1.2;
+          const gain = ctx.createGain();
+          gain.gain.setValueAtTime(0.001, ctx.currentTime);
+          gain.gain.exponentialRampToValueAtTime(0.3, ctx.currentTime + 0.04);
+          gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.25);
+          noise.connect(filter);
+          filter.connect(gain);
+          gain.connect(ctx.destination);
+          noise.start();
+        } catch (e) {}
+      });
+    }
+
+    /* ================== 3. 开场视频控制 ================== */
+    const introOverlay = document.getElementById('intro-overlay');
+    const introCloseBtn = document.getElementById('intro-close-btn');
+    const watchAgainBtn = document.getElementById('watch-again-btn');
+    const watchAgainMain = document.getElementById('watch-again-main');
+
+    drawVideo.loop = false;
+    drawVideo.muted = true;
+    drawVideo.playsInline = true;
+
+    function playIntroOnce() {
+      try {
+        drawVideo.pause();
+        drawVideo.currentTime = 0;
+        drawVideo.muted = true;
+        drawVideo.play().catch(() => {});
+      } catch (e) {}
+    }
+
+    drawVideo.addEventListener('ended', () => {
+      drawVideo.pause();
+    });
+
+    function closeIntro() {
+      introOverlay.classList.add('hidden');
+      drawVideo.pause();
+    }
+
+    watchAgainBtn.addEventListener('click', playIntroOnce);
+
+    watchAgainMain.addEventListener('click', () => {
+      introOverlay.classList.remove('hidden');
+      playIntroOnce();
+    });
+
+    introCloseBtn.addEventListener('click', closeIntro);
+
+    drawVideo.addEventListener('error', () => {
+      const frame = drawVideo.parentElement;
+      drawVideo.style.display = 'none';
+      if (!frame.querySelector('canvas')) {
+        const c = document.createElement('canvas');
+        c.width = 450;
+        c.height = 660;
+        c.style.width = '100%';
+        c.style.height = '100%';
+        frame.appendChild(c);
+        animateSketchTree(c.getContext('2d'), c.width, c.height);
+      }
+    });
+
+    function animateSketchTree(ctx, w, h) {
+      let progress = 0;
+      function drawFrame() {
+        ctx.fillStyle = '#0c1411';
+        ctx.fillRect(0, 0, w, h);
+        ctx.strokeStyle = '#fff6d1';
+        ctx.lineWidth = 3;
+        ctx.lineCap = 'round';
+        const layers = 6;
+        for (let i = 0; i < layers; i++) {
+          const local = Math.max(0, Math.min(1, progress * layers - i));
+          if (local <= 0) continue;
+          const cy = 130 + i * 74;
+          const span = (58 + i * 25) * local;
+          ctx.beginPath();
+          ctx.moveTo(w / 2, cy - 55);
+          ctx.lineTo(w / 2 - span, cy + 52);
+          ctx.moveTo(w / 2, cy - 55);
+          ctx.lineTo(w / 2 + span, cy + 52);
+          ctx.strokeStyle = `rgba(116, 214, 138, ${0.55 + 0.35 * local})`;
+          ctx.stroke();
+        }
+        if (progress > 0.75) {
+          const s = (progress - 0.75) / 0.25;
+          ctx.fillStyle = `rgba(255, 240, 150, ${s})`;
+          ctx.beginPath();
+          ctx.arc(w / 2, 92, 26 * s, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        progress += 0.006;
+        if (progress <= 1) requestAnimationFrame(drawFrame);
+        else setTimeout(() => { progress = 0; requestAnimationFrame(drawFrame); }, 900);
+      }
+      drawFrame();
+    }
+
+    /* ================== 4. 动态贴合动图边缘淡紫光 ================== */
+    const treeStage = document.getElementById('tree-stage');
+    const treeEdgeGlow = document.getElementById('tree-edge-glow');
+    const treeGif = document.getElementById('tree-gif');
+    const treeStatic = document.getElementById('tree-static');
+
+    function syncEdgeGlowToImage(imgEl) {
+      const stageRect = treeStage.getBoundingClientRect();
+
+      if (imgEl && imgEl.naturalWidth && imgEl.naturalHeight) {
+        const stageW = stageRect.width;
+        const stageH = stageRect.height;
+        const imgRatio = imgEl.naturalWidth / imgEl.naturalHeight;
+        const maxW = Math.min(stageW * 0.92, stageH * 0.82 * imgRatio);
+        const drawW = maxW;
+        const drawH = drawW / imgRatio;
+
+        const maxH = stageH * 0.82;
+        let finalW = drawW, finalH = drawH;
+        if (finalH > maxH) {
+          finalH = maxH;
+          finalW = finalH * imgRatio;
+        }
+
+        treeEdgeGlow.style.width = `${finalW}px`;
+        treeEdgeGlow.style.height = `${finalH}px`;
+        treeEdgeGlow.style.left = `${(stageW - finalW) / 2}px`;
+        treeEdgeGlow.style.top = `${(stageH - finalH) / 2}px`;
+      } else {
+        const stageH = stageRect.height * 0.82;
+        const stageW = stageRect.width;
+        const drawH = stageH;
+        const drawW = Math.min(stageW * 0.92, stageH * (9 / 13.2));
+        treeEdgeGlow.style.width = `${drawW}px`;
+        treeEdgeGlow.style.height = `${drawH}px`;
+        treeEdgeGlow.style.left = `${(stageW - drawW) / 2}px`;
+        treeEdgeGlow.style.top = `${(stageRect.height - drawH) / 2}px`;
+      }
+    }
+
+    treeGif.addEventListener('load', () => syncEdgeGlowToImage(treeGif));
+    treeStatic.addEventListener('load', () => syncEdgeGlowToImage(treeStatic));
+    window.addEventListener('resize', () => {
+      const current = treeBook.classList.contains('flipped') ? treeStatic : treeGif;
+      syncEdgeGlowToImage(current);
+    });
+
+    function attachFallback(imgEl, variant) {
+      imgEl.addEventListener('error', () => {
+        if (imgEl.dataset.fallbackDone) return;
+        imgEl.dataset.fallbackDone = '1';
+        imgEl.style.display = 'none';
+        const wrap = document.createElement('div');
+        wrap.style.cssText = 'width:100%;height:100%;display:flex;align-items:center;justify-content:center;';
+        const hue = variant === 1 ? '#173a25' : '#1c452c';
+        wrap.innerHTML = `
+          <svg viewBox="0 0 360 520" width="100%" height="100%" preserveAspectRatio="xMidYMid meet">
+            <rect width="360" height="520" fill="#08100d"/>
+            <ellipse cx="180" cy="486" rx="195" ry="52" fill="#dce7e2"/>
+            <rect x="166" y="410" width="28" height="58" rx="4" fill="#2c1c12"/>
+            ${[0,1,2,3,4,5].map(i => {
+              const y = 135 + i * 50;
+              const w = 55 + i * 26;
+              return `<polygon points="180,${y-42} ${180-w},${y+56} 180,${y+38} ${180+w},${y+56}" fill="${i%2?hue:'#0f2718'}" stroke="#2e6139" stroke-width="2"/>`;
+            }).join('')}
+            <circle cx="180" cy="84" r="30" fill="#fff2a6"/>
+            ${[[145,175],[215,190],[175,225],[132,255],[230,260],[165,295],[205,320],[140,340],[220,365],[180,385]]
+              .map(([x,y],idx)=>`<circle cx="${x}" cy="${y}" r="4" fill="#fff6c2"><animate attributeName="opacity" values="0.35;1;0.35" dur="${2+(idx%3)*0.6}s" repeatCount="indefinite"/></circle>`).join('')}
+          </svg>
+        `;
+        imgEl.parentElement.appendChild(wrap);
+        syncEdgeGlowToImage(null);
+      });
+    }
+    attachFallback(treeGif, 1);
+    attachFallback(treeStatic, 2);
+
+    window.addEventListener('load', () => {
+      const current = treeBook.classList.contains('flipped') ? treeStatic : treeGif;
+      syncEdgeGlowToImage(current);
+    });
+
+    /* ================== 5. 全屏动图 ⇄ 静态图 两页翻页 ================== */
+    const treeBook = document.getElementById('tree-book');
+    const treeTurnBtn = document.getElementById('tree-turn-btn');
+    let treeFlipped = false;
+
+    treeTurnBtn.addEventListener('click', () => {
+      treeFlipped = !treeFlipped;
+      treeBook.classList.add('turning');
+      playPageTurnSound();
+      treeBook.classList.toggle('flipped', treeFlipped);
+      treeTurnBtn.textContent = treeFlipped ? '⟳ Flip (2 / 2)' : '⟳ Flip (1 / 2)';
+      setTimeout(() => {
+        treeBook.classList.remove('turning');
+        syncEdgeGlowToImage(treeFlipped ? treeStatic : treeGif);
+      }, 950);
+    });
+
+    /* ================== 6. 羊皮纸三页弹窗 ================== */
+    const envelopeTrigger = document.getElementById('envelope-trigger');
+    const envelopeImg = document.getElementById('envelope-img');
+    const envelopeFallback = document.getElementById('envelope-fallback');
+    const noteModal = document.getElementById('note-modal');
+    const parchmentBook = document.getElementById('parchment-book');
+    const parchmentClose = document.getElementById('parchment-close');
+    const parchmentTurnBtn = document.getElementById('parchment-turn-btn');
+
+    let parchmentPage = 0;
+
+    function renderParchmentPage() {
+      parchmentBook.classList.remove('flipped', 'show-c');
+      if (parchmentPage === 1) parchmentBook.classList.add('flipped');
+      if (parchmentPage === 2) parchmentBook.classList.add('show-c');
+
+      parchmentTurnBtn.textContent = `⟳ Next Page (${parchmentPage + 1} / 3)`;
+    }
+
+    function flipParchment(withSound = true) {
+      parchmentPage = (parchmentPage + 1) % 3;
+      renderParchmentPage();
+      if (withSound) playPageTurnSound();
+    }
+
+    envelopeImg.addEventListener('load', () => {
+      envelopeImg.style.display = 'block';
+      envelopeFallback.style.display = 'none';
+    });
+
+    envelopeTrigger.addEventListener('click', () => {
+      playPageTurnSound();
+      parchmentPage = 0;
+      renderParchmentPage();
+      noteModal.classList.add('open');
+    });
+
+    function closeNote() {
+      if (!noteModal.classList.contains('open')) return;
+      playPageTurnSound();
+      noteModal.classList.remove('open');
+    }
+
+    parchmentClose.addEventListener('click', closeNote);
+    parchmentTurnBtn.addEventListener('click', () => flipParchment(true));
+    noteModal.addEventListener('click', (e) => {
+      if (e.target === noteModal) closeNote();
+    });
+
+    renderParchmentPage();
+
+    /* ================== 7. 大颗粒、更蓬松梦幻的飘雪 ================== */
+    const snowCanvas = document.getElementById('snow-canvas');
+    const snowCtx = snowCanvas.getContext('2d');
+    let flakes = [];
+    let lastTime = 0;
+
+    function resizeSnow() {
+      snowCanvas.width = window.innerWidth;
+      snowCanvas.height = window.innerHeight;
+      const count = Math.floor((window.innerWidth * window.innerHeight) / 26000);
+      flakes = Array.from({ length: Math.max(42, Math.min(85, count)) }, () => {
+        const depth = Math.random();
+        return {
+          x: Math.random() * snowCanvas.width,
+          y: Math.random() * snowCanvas.height,
+          r: (2.2 + depth * 4.4),
+          speedY: 7 + depth * 14,
+          speedX: (Math.random() - 0.5) * 7,
+          driftPhase: Math.random() * Math.PI * 2,
+          driftAmp: 8 + Math.random() * 14,
+          alpha: 0.18 + (1 - depth) * 0.42,
+          twinkleSpeed: 0.5 + Math.random() * 0.9
+        };
+      });
+    }
+
+    function updateSnow(timestamp) {
+      const dt = Math.min((timestamp - lastTime) / 1000 || 0.016, 0.05);
+      lastTime = timestamp;
+      snowCtx.clearRect(0, 0, snowCanvas.width, snowCanvas.height);
+
+      for (const f of flakes) {
+        f.driftPhase += dt * f.twinkleSpeed;
+        f.y += f.speedY * dt;
+        f.x += (f.speedX + Math.sin(f.driftPhase) * f.driftAmp * 0.5) * dt;
+
+        if (f.y > snowCanvas.height + 24) {
+          f.y = -24;
+          f.x = Math.random() * snowCanvas.width;
+        }
+        if (f.x < -26) f.x = snowCanvas.width + 26;
+        if (f.x > snowCanvas.width + 26) f.x = -26;
+
+        const breathe = 0.8 + 0.2 * Math.sin(f.driftPhase * 1.3);
+        const alpha = f.alpha * breathe;
+
+        const haloR = f.r * 4.2;
+        const grad = snowCtx.createRadialGradient(f.x, f.y, 0, f.x, f.y, haloR);
+        grad.addColorStop(0, `rgba(255, 252, 244, ${alpha})`);
+        grad.addColorStop(0.36, `rgba(252, 247, 232, ${alpha * 0.58})`);
+        grad.addColorStop(0.72, `rgba(248, 242, 222, ${alpha * 0.18})`);
+        grad.addColorStop(1, 'rgba(248, 242, 222, 0)');
+
+        snowCtx.beginPath();
+        snowCtx.arc(f.x, f.y, haloR, 0, Math.PI * 2);
+        snowCtx.fillStyle = grad;
+        snowCtx.fill();
+
+        snowCtx.beginPath();
+        snowCtx.arc(f.x, f.y, f.r * 0.68, 0, Math.PI * 2);
+        snowCtx.fillStyle = `rgba(255, 252, 245, ${alpha * 0.72})`;
+        snowCtx.fill();
+      }
+      requestAnimationFrame(updateSnow);
+    }
+
+    window.addEventListener('resize', resizeSnow);
+    resizeSnow();
+    requestAnimationFrame(updateSnow);
+  </script>
+</body>
+</html>
